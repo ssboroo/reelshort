@@ -64,7 +64,7 @@ async function main() {
     args: ["--experimental-strip-types", resolve(root, "mcp/index.ts")],
     cwd: resolve(root),
   });
-  const client = new Client({ name: "rainy-reel-movie", version: "2.0.0" });
+  const client = new Client({ name: "rainy-reel-movie", version: "2.1.0" });
   try {
     await client.connect(transport);
     const result = await build(

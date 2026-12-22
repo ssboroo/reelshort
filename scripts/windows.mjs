@@ -33,7 +33,7 @@ try {
       "-ldflags",
       "-s -w -H windowsgui",
       "-o",
-      "Rainy-Reel-Movie-2.0.exe",
+      "Rainy-Reel-Movie-2.1.exe",
       ".",
     ],
     { env, stdio: "inherit" },

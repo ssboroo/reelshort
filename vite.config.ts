@@ -5,6 +5,7 @@ import {
   type PreviewServer,
   type ViteDevServer,
 } from "vite";
+import { bridge } from "./server/opentv.mjs";
 import react from "@vitejs/plugin-react";
 import { Readable } from "node:stream";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
@@ -13,6 +14,10 @@ import { readFileSync, writeFileSync, existsSync } from "node:fs";
 function routes(server: ViteDevServer | PreviewServer) {
   server.middlewares.use(async (req, res, next) => {
     const url = new URL(req.url || "/", "http://localhost");
+    if (url.pathname === "/_rainy/opentv") {
+      await bridge(req, res);
+      return;
+    }
     const path = url.pathname.match(
       /^\/api\/(metadata|subtitles|voice|pay|play)$/,
     )?.[1];

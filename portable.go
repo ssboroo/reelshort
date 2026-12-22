@@ -65,6 +65,11 @@ func main() {
 	last.Store(time.Now().Unix())
 	server := &http.Server{ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second}
 	server.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/_rainy/opentv" {
+			last.Store(time.Now().Unix())
+			otBridge(w, r)
+			return
+		}
 		if r.Host != address || (r.Method != "GET" && r.Method != "HEAD") {
 			http.Error(w, "Invalid request", 400)
 			return

@@ -55,7 +55,7 @@ try {
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;");
   writeFileSync(
-    "Rainy-Reel-Movie-2.0.html",
+    "Rainy-Reel-Movie-2.1.html",
     `<!doctype html><html lang="mn"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="${icon}"><title>Rainy Reel Movie</title><style>${file(".css")}</style><body><div id="root"></div><pre hidden>${licenses}</pre><script type="module">window.rainyAssets=${JSON.stringify(media)};\n${js}</script></body></html>`,
   );
 } finally {

@@ -457,7 +457,7 @@ function App() {
       </Suspense>
       <footer className="wrap between">
         <small>
-          © Rainy Reel Movie · 2.0{" "}
+          © Rainy Reel Movie · 2.1{" "}
           {!db && " · " + t("Төхөөрөмжийн горим", "Local mode")}
         </small>
         <button onClick={() => go("creator")}>

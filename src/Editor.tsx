@@ -2,7 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { Download, Scissors } from "lucide-react";
 import { message, vtt } from "./lib";
 import { useApp } from "./useRain";
-export function Editor({ subtitles }: { subtitles: string }) {
+export function Editor({
+  subtitles,
+  sourceMovie,
+}: {
+  subtitles: string;
+  sourceMovie?: Blob;
+}) {
   const { t, notify } = useApp();
   const v = useRef<HTMLVideoElement>(null),
     a = useRef<HTMLAudioElement>(null),
@@ -15,6 +21,9 @@ export function Editor({ subtitles }: { subtitles: string }) {
     [end, finish] = useState(0),
     [busy, run] = useState(false),
     [ext, format] = useState("");
+  useEffect(() => {
+    if (sourceMovie) video(URL.createObjectURL(sourceMovie));
+  }, [sourceMovie]);
   useEffect(
     () => () => {
       stop.current();

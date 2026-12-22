@@ -1,0 +1,152 @@
+.ot .ot-top {
+  background:
+    radial-gradient(ellipse at 100% 0%, #422237 0%, transparent 66%), #19191f;
+}
+.ot .between h3 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  gap: 4px;
+}
+.ot .between h3 svg {
+  color: #ff5f78;
+}
+.ot .ot-link {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  font-size: 14px;
+  color: #dddde4;
+}
+.ot-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid #ffffff20;
+  border-radius: 40px;
+  padding: 5px 11px;
+  color: #dddde5;
+  font-size: 12px;
+  font-weight: 670;
+}
+.ot-indicator i {
+  height: 7px;
+  width: 7px;
+  border-radius: 100%;
+  background: #9898a9;
+}
+.ot-indicator.connected i {
+  background: #66deb0;
+  box-shadow: 0 0 10px #66deb06b;
+}
+.ot hr {
+  height: 1px;
+  border: 0;
+  background: #ffffff20;
+  margin: 22px 0;
+}
+.ot-top .between button {
+  font-size: 13px;
+}
+.ot .ot-warning {
+  color: #ffd792;
+  line-height: 1.6;
+  margin-bottom: 0;
+}
+.ot-error {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  color: #fba4b0;
+  background: #421a2c;
+  border-radius: 12px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.ot-top label {
+  margin-bottom: 0;
+}
+.ot-top select {
+  font-size: 14px;
+}
+.ot-scenes {
+  margin: 18px 0;
+  max-height: 238px;
+  overflow: auto;
+}
+.ot-scenes > div {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  border-top: 1px solid var(--line);
+  padding: 13px 0;
+}
+.ot-scenes span {
+  flex: 1;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.ot-scenes b {
+  font-size: 12px;
+  letter-spacing: 1px;
+  background: #ffffff0f;
+  color: #ff7589;
+  padding: 7px;
+  border-radius: 8px;
+}
+.ot-project small,
+.ot-path {
+  overflow-wrap: anywhere;
+}
+.ot-hint,
+.ot .between + small {
+  margin-top: 10px;
+}
+.ot-project progress {
+  width: 100%;
+  height: 9px;
+  accent-color: var(--accent);
+}
+.ot-progress {
+  margin-top: 20px;
+}
+.ot-shot {
+  margin: 5px 0;
+}
+.ot-shot svg {
+  color: #66deb0;
+}
+.ot-cta {
+  margin-top: 18px;
+}
+.ot-spin {
+  animation: ot-spin 1.1s linear infinite;
+}
+@keyframes ot-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 560px) {
+  .ot .primary {
+    padding: 0 16px;
+    font-size: 14px;
+  }
+  .ot .between h3 {
+    font-size: 17px;
+  }
+  .ot-indicator {
+    padding: 4px 8px;
+  }
+  .ot .row {
+    gap: 14px;
+  }
+  .ot-top p {
+    font-size: 14px;
+  }
+}

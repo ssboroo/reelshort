@@ -3,6 +3,7 @@ import { Clapperboard, Download, Mic, Subtitles, Plus } from "lucide-react";
 import { api, db, message, stored, save } from "./lib";
 import { useApp } from "./useRain";
 import { SubtitleStudio } from "./LiveSubtitles";
+import { OpenTVPanel } from "./OpenTVPanel";
 import { Editor } from "./Editor";
 function download(name: string, data: string) {
   const url = URL.createObjectURL(
@@ -16,6 +17,74 @@ function download(name: string, data: string) {
 }
 export default function Studio() {
   const { t, notify, go, admin } = useApp();
+  const [sourceMovie, setSourceMovie] = useState<Blob>();
+  function openAI() {
+    select(4);
+    window.scrollTo(0, 0);
+  }
+  function openEdit(movie: Blob) {
+    setSourceMovie(movie);
+    select(1);
+    window.scrollTo(0, 0);
+  }
+  async function importPlan(file: File) {
+    try {
+      if (file.size > 500000) throw Error();
+      const info = JSON.parse(await file.text());
+      if (
+        typeof info.title !== "string" ||
+        !info.title.trim() ||
+        info.title.length > 180 ||
+        !Array.isArray(info.scenes) ||
+        !info.scenes.length ||
+        info.scenes.length > 30
+      )
+        throw Error();
+      const n = info.scenes[0].seconds;
+      if (![4, 5, 6, 8, 10, 12, 15].includes(n)) throw Error();
+      const lines = info.scenes
+        .map(
+          (scene: { prompt: string; dialogue?: string; seconds: number }) => {
+            if (
+              typeof scene.prompt !== "string" ||
+              !scene.prompt.trim() ||
+              scene.prompt.length > 3500 ||
+              /[|\r\n]/.test(scene.prompt) ||
+              scene.seconds !== n ||
+              (scene.dialogue !== undefined &&
+                (typeof scene.dialogue !== "string" ||
+                  /[\r\n]/.test(scene.dialogue)))
+            )
+              throw Error();
+            return (
+              scene.prompt +
+              (scene.dialogue != null && scene.dialogue !== scene.prompt
+                ? " | " + scene.dialogue
+                : "")
+            );
+          },
+        )
+        .join("\n");
+      if (lines.length > 30000) throw Error();
+      if (
+        script.trim() &&
+        !window.confirm(
+          t("Одоогийн зохиолыг солих уу?", "Replace current script?"),
+        )
+      )
+        return;
+      setTitle(info.title);
+      write(lines);
+      set(n);
+    } catch {
+      notify(
+        t(
+          "Rainy Studio-оос экспортолсон JSON сонгоно уу.",
+          "Select a Rainy Studio JSON file.",
+        ),
+      );
+    }
+  }
   const [tab, select] = useState(0),
     [title, setTitle] = useState(stored("title", "")),
     [script, write] = useState(stored("script", "")),
@@ -75,6 +144,7 @@ export default function Studio() {
     t("Эвлүүлэг", "Edit"),
     t("Дуу оруулга", "Voice"),
     t("Шууд хадмал", "Live captions"),
+    "OpenTV AI",
   ];
   return (
     <main className="section wrap narrow">
@@ -98,7 +168,15 @@ export default function Studio() {
           </button>
         ))}
       </div>
-      {tab === 0 ? (
+      <div hidden={tab !== 4}>
+        <OpenTVPanel
+          plan={{ title: title.trim(), scenes }}
+          valid={!!title.trim() && valid}
+          edit={openEdit}
+          compose={() => select(0)}
+        />
+      </div>
+      {tab === 4 ? null : tab === 0 ? (
         <section className="panel">
           <h3>{t("Босоо кино", "Vertical film")} · 9∶16</h3>
           <label>
@@ -145,18 +223,8 @@ export default function Studio() {
             </small>
           </div>
           <div className="row">
-            <button
-              className="primary"
-              disabled={!title.trim() || !valid}
-              onClick={() =>
-                download(
-                  "rainy.json",
-                  JSON.stringify({ title, scenes }, null, 2),
-                )
-              }
-            >
-              <Download />
-              OpenTV
+            <button className="primary" onClick={openAI}>
+              <Clapperboard /> OpenTV AI
             </button>
             <button
               className="secondary"
@@ -184,27 +252,40 @@ export default function Studio() {
             </button>
           </div>
           <details>
-            <summary>{t("OpenTV-тэй холбох", "Connect OpenTV")}</summary>
-            <p>
-              {t(
-                "Татсан rainy.json файлаа төслийн хавтаст байрлуулаад OpenTV-ийн хавтасны замыг заана уу. Дараах команд дүрс үүсгэх төсөл бэлдэнэ. Үзэгдлүүдээ хянаад OpenTV дотроос боловсруулалтаа эхлүүлнэ.",
-                "Put rainy.json in the repository and pass the OpenTV source folder. Review the resulting project in OpenTV before rendering.",
-              )}
-            </p>
-            <code>npm run opentv -- rainy.json ../opentv</code>
-            <p>
-              <a
-                href="https://github.com/nexu-io/opentv"
-                target="_blank"
-                rel="noreferrer"
+            <summary>
+              {t("Зохиол хадгалах эсвэл нээх", "Save or import script")}
+            </summary>
+            <div className="row">
+              <button
+                className="secondary small"
+                disabled={!title.trim() || !valid}
+                onClick={() =>
+                  download(
+                    "rainy.json",
+                    JSON.stringify({ title, scenes }, null, 2),
+                  )
+                }
               >
-                OpenTV ↗
-              </a>
-            </p>
+                <Download size={16} />
+                JSON
+              </button>
+            </div>
+            <label>
+              Rainy JSON
+              <input
+                type="file"
+                accept=".json"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void importPlan(f);
+                  e.target.value = "";
+                }}
+              />
+            </label>
           </details>
         </section>
       ) : tab === 1 ? (
-        <Editor subtitles={srt} />
+        <Editor subtitles={srt} sourceMovie={sourceMovie} />
       ) : tab === 2 ? (
         <section className="panel">
           <h3>
