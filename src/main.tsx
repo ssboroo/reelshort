@@ -1,80 +1,493 @@
-import React, {useEffect,useRef,useState} from 'react';
-import {createRoot} from 'react-dom/client';
-import type {User} from '@supabase/supabase-js';
-import {Play, Search, Bookmark, X, ChevronRight, Smartphone, LogOut, Film as FilmIcon, Settings, ArrowLeft, Heart, ShieldCheck, Database, UploadCloud, PlusCircle, ListVideo, BarChart3} from 'lucide-react';
-import {db,rsBookId,type Film,type Episode} from './lib';
-import './style.css';
-import {CatalogImport} from './CatalogImport';
-import {QuickAdd} from './QuickAdd';
-import {LiveSubtitles,SubtitleStudio} from './LiveSubtitles';
-import {HlsVideo,useReelShort,useRsSource} from './RsPlayer';
+import { createRoot } from "react-dom/client";
+import { useEffect, useState, lazy, Suspense } from "react";
+import {
+  Play,
+  Search,
+  Bookmark,
+  BookmarkCheck,
+  ChevronLeft,
+  ChevronRight,
+  ChevronDown,
+  Film as FilmIcon,
+  Clapperboard,
+  Crown,
+  UserRound,
+  House,
+  Plus,
+  X,
+  Check,
+  Globe,
+  LogOut,
+  LayoutGrid,
+  Layers,
+  MonitorPlay,
+  Wallet,
+  Settings2,
+} from "lucide-react";
+import { db, type Film } from "./lib";
+import { useApp, Rain, useRain } from "./useRain";
+import { Auth } from "./Auth";
+import { Player } from "./Player";
+import "./style.css";
+const Studio = lazy(() => import("./Studio")),
+  Manage = lazy(() => import("./Manage")),
+  Shop = lazy(() => import("./Shop"));
 
-function App(){
- const [films,setFilms]=useState<Film[]>([]),[user,setUser]=useState<User|null>(null),[admin,setAdmin]=useState(false),[page,setPage]=useState('Нүүр'),[query,setQuery]=useState(''),[genre,setGenre]=useState('Бүгд'),[selected,setSelected]=useState<Film|null>(null),[episodes,setEpisodes]=useState<Episode[]>([]),[ep,setEp]=useState<Episode|null>(null),[auth,setAuth]=useState(false),[notice,setNotice]=useState(''),[saved,setSaved]=useState<string[]>([]),[history,setHistory]=useState<Record<string,number>>({}),[loading,setLoading]=useState(!!db);
- const [sort,setSort]=useState('new'),[episodeLoading,setEpisodeLoading]=useState(false);
- const video=useRef<HTMLVideoElement>(null); const lastSave=useRef(0);
- const report=(e:unknown)=>setNotice(e instanceof Error?e.message:String(e));
- async function load(){if(!db)return;setLoading(true);const {data,error}=await db.from('series').select('*').order('created_at',{ascending:false});if(error)report(error);else setFilms(data||[]);setLoading(false)}
- useEffect(()=>{load();if(!db)return;db.auth.getSession().then(({data,error})=>{if(error)report(error);setUser(data.session?.user||null)});const {data}=db.auth.onAuthStateChange((_,session)=>{setUser(session?.user||null);if(session)setAuth(false)});return()=>data.subscription.unsubscribe()},[]);
- useEffect(()=>{setSaved([]);setHistory({});setAdmin(false);if(!db||!user)return;let alive=true;Promise.all([db.from('watchlist').select('series_id'),db.from('progress').select('episode_id,seconds'),db.rpc('is_admin')]).then(([s,p,a])=>{if(!alive)return;if(s.error||p.error||a.error)report(s.error||p.error||a.error);setSaved(s.data?.map(x=>x.series_id)||[]);setHistory(Object.fromEntries(p.data?.map(x=>[x.episode_id,x.seconds])||[]));setAdmin(a.data===true)});return()=>{alive=false}},[user?.id]);
- useEffect(()=>{if(!selected){setEpisodes([]);setEp(null);return}let alive=true;setEpisodes([]);setEp(null);setEpisodeLoading(true);lastSave.current=0;if(!db){setEpisodeLoading(false);return}db.from('episodes').select('*').eq('series_id',selected.id).order('number').then(({data,error})=>{if(!alive)return;setEpisodeLoading(false);if(error)report(error);setEpisodes(data||[]);setEp(data?.[0]||null)});return()=>{alive=false}},[selected?.id]);
- async function bookmark(f:Film){if(!user||!db){setAuth(true);return}const exists=saved.includes(f.id);const {error}=exists?await db.from('watchlist').delete().eq('user_id',user.id).eq('series_id',f.id):await db.from('watchlist').insert({user_id:user.id,series_id:f.id});if(error)report(error);else setSaved(exists?saved.filter(x=>x!==f.id):[...saved,f.id])}
- async function saveProgress(force=false){if(!db||!user||!ep||!video.current)return;const seconds=Math.floor(video.current.currentTime);if(!force&&Date.now()-lastSave.current<10000)return;lastSave.current=Date.now();setHistory(h=>({...h,[ep.id]:seconds}));const {error}=await db.from('progress').upsert({user_id:user.id,episode_id:ep.id,seconds},{onConflict:'user_id,episode_id'});if(error)report(error)}
- const visibleFilms=films.filter(f=>f.published);
- const hero=visibleFilms.find(f=>f.featured)||visibleFilms[0];
- const filtered=visibleFilms.filter(f=>(genre==='Бүгд'||f.genre===genre)&&`${f.title} ${f.description} ${f.genre}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())&&(page!=='Миний сан'||saved.includes(f.id))).sort((a,b)=>sort==='az'?a.title.localeCompare(b.title,'mn'):sort==='recommended'?Number(saved.some(id=>films.find(f=>f.id===id)?.genre===b.genre))-Number(saved.some(id=>films.find(f=>f.id===id)?.genre===a.genre)):0);
- const rsBook=rsBookId(selected?.source_url);
- const rs=useReelShort(rsBook);
- useEffect(()=>{
-  if(!selected||!rsBook||episodeLoading||episodes.length||!rs.chapters.length) return;
-  const list:Episode[]=rs.chapters.map(ch=>({id:`rs:${rsBook}:${ch.n}`,series_id:selected.id,
-   number:ch.n,title:ch.title,video_url:'',published:true}));
-  setEpisodes(list); setEp(list[0]||null);
- },[rs.chapters,episodes.length,episodeLoading,rsBook,selected?.id]);
- useEffect(()=>{if(rs.error)report(rs.error)},[rs.error]);
- const epN=ep && ep.id.startsWith('rs:')?Number(ep.id.split(':')[2]):null;
- const rsSrc=useRsSource(rsBook,epN);
- const playSrc=epN!==null
-  ? (rsSrc?.['1080P']||rsSrc?.['720P']||Object.values(rsSrc||{})[0]||'')
-  : (ep?.video_url||'');
-
- return <><header><a className="logo" href="/">▰ ReelShort<span>MN</span></a><nav>{['Нүүр','Кино сан','Миний сан','Live хадмал'].map(p=><button className={page===p?'active':''} onClick={()=>setPage(p)} key={p}>{p}</button>)}</nav><label className="search"><Search size={17}/><input aria-label="Кино хайх" placeholder="Кино хайх..." value={query} onChange={e=>{setQuery(e.target.value);setPage('Кино сан')}}/></label>{user?<><button onClick={()=>setPage('Миний сан')} className="avatar" title={user.email||user.phone}>{(user.email||'Х').slice(0,1).toUpperCase()}</button>{admin&&<button className={'admin-entry '+(page==='Админ'?'active':'')} onClick={()=>setPage('Админ')}><Settings size={16}/> Админ</button>}<button aria-label="Гарах" onClick={async()=>{const r=await db?.auth.signOut();if(r?.error)report(r.error)}}><LogOut size={18}/></button></>:<button className="primary small" onClick={()=>setAuth(true)}>Нэвтрэх</button>}</header>
- {!db&&<div className="demo">ӨГӨГДЛИЙН САН ТОХИРУУЛАГДААГҮЙ · Бодит каталог харуулахын тулд Supabase тохируулна уу</div>}
- {page==='Нүүр'&&!query&&hero&&<section className="hero" style={{backgroundImage:`linear-gradient(90deg,#101014 2%,#10101488 50%,#10101422),linear-gradient(0deg,#101014,transparent 60%),url(${hero.poster_url})`}}><div className="hero-content"><div className="eyebrow"><span/> ДАРААГИЙН ДУРТАЙ ТҮҮХЭЭ ОЛООРОЙ</div><h1>Богино анги.<br/><em>Том мэдрэмж.</em></h1><p className="hero-sub">Хаана ч, хэзээ ч. Дуртай түүхээ өөрийн хэмнэлээр.</p><div className="feature-label">ОНЦЛОХ ЦУВРАЛ</div><h2>{hero.title}</h2><div className="meta">{hero.genre} <span>•</span> {hero.source_url?'ReelShort эх сайт':'Богино цуврал'}</div><p className="description">{hero.description}</p><div className="actions"><button className="primary" onClick={()=>setSelected(hero)}><Play fill="currentColor" size={18}/> Дэлгэрэнгүй</button><button className="secondary" onClick={()=>bookmark(hero)}><Bookmark size={18}/> {saved.includes(hero.id)?'Хадгалсан':'Миний санд'}</button></div></div><div className="hero-counter">01 <span>/ {String(visibleFilms.length).padStart(2,'0')}</span><i/></div></section>}
- <main><div className="section-head"><div><div className="eyebrow muted">ТАНЫ ДАРААГИЙН ДУРТАЙ ТҮҮХ</div><h2>{page==='Live хадмал'?'Шууд монгол хадмал':page==='Миний сан'?'Миний хадгалсан кино':page==='Админ'?'Контент удирдах':'Үзэхэд бэлэн үү?'}</h2></div>{page!=='Live хадмал'&&<span className="count">{filtered.length} цуврал <ChevronRight size={16}/></span>}</div>
- {page==='Live хадмал'?<SubtitleStudio/>:page==='Админ'&&admin?<section className="admin-dashboard"><div className="admin-welcome"><div><div className="admin-kicker"><ShieldCheck size={15}/> RAINY · CONTENT CONTROL</div><h2>Админ удирдлагын төв</h2><p>Каталог, импорт болон ангиудыг нэг дороос удирдаарай.</p></div><div className="admin-secure"><span className="secure-dot"/> Админы эрх идэвхтэй</div></div><div className="admin-metrics"><div className="admin-metric"><span><FilmIcon size={17}/> Нийт цуврал</span><strong>{films.length}</strong><small>Каталог дахь бүртгэл</small></div><div className="admin-metric"><span><ListVideo size={17}/> Нийт анги</span><strong>—</strong><small>Өгөгдлийн сангаас удирдана</small></div><div className="admin-metric"><span><BarChart3 size={17}/> Нийтэлсэн</span><strong>{films.filter(f=>f.published).length}</strong><small>Нийтэд харагдаж буй цуврал</small></div><div className="admin-metric"><span><Database size={17}/> Холболт</span><strong>{db?'LIVE':'DEMO'}</strong><small>{db?'Өгөгдлийн сантай холбогдсон':'Жишээ горим'}</small></div></div><div className="admin-section-title"><div><span>CONTENT WORKSPACE</span><h3>Контентын хэрэгслүүд</h3></div><button className="admin-refresh" onClick={()=>void load()} disabled={loading}><RefreshIcon/> {loading?'Уншиж байна':'Каталог шинэчлэх'}</button></div><div className="admin-tool-grid"><div className="admin-tool-card"><div className="admin-tool-icon"><PlusCircle size={20}/></div><h3>Шинэ цуврал</h3><p>ReelShort холбоосоор мэдээлэл урьдчилан харах, постер болон тайлбарыг шалгаж нэмнэ.</p><span>Нэг бүрчлэн нэмэх</span></div><div className="admin-tool-card"><div className="admin-tool-icon"><UploadCloud size={20}/></div><h3>Каталог импорт</h3><p>JSON каталогоо оруулж, давхардлыг шалгаад сонгосон цувралуудаа бөөнөөр нэмнэ.</p><span>Багцаар импортлох</span></div><div className="admin-tool-card"><div className="admin-tool-icon"><ListVideo size={20}/></div><h3>Анги удирдлага</h3><p>Цувралд анги холбож, зөвшөөрөлтэй видео холбоосыг хадгална.</p><span>Видео холбоос шалгах</span></div></div><div className="admin-workspace-grid"><div className="admin-workspace-main"><div className="admin-panel-heading"><div><span className="admin-panel-index">01 / ADD</span><h3>Цуврал нэмэх</h3><p>Эх сурвалжийн холбоос оруулж, мэдээллийг баталгаажуулна.</p></div></div><QuickAdd films={films} reload={load}/><div className="admin-panel-heading"><div><span className="admin-panel-index">02 / IMPORT</span><h3><UploadCloud size={18}/> Багцаар импортлох</h3><p>Каталогийн JSON файлыг шалгаж, сонгосон мөрүүдийг импортлоно.</p></div></div><details className="advanced admin-import"><summary><Database size={17}/> Импортын хэрэгслийг нээх <ChevronRight size={16}/></summary><CatalogImport reload={load}/></details></div><aside className="admin-workspace-side"><div className="admin-side-head"><Settings size={18}/><h3>Контент тохиргоо</h3></div><p>Нийтлэх төлөв, эх холбоос болон ангийн мэдээллээ эндээс удирдана.</p><div className="admin-side-stat"><span>Нийт цуврал</span><strong>{films.length}</strong></div><div className="admin-side-stat"><span>Нийтлэх боломжтой</span><strong>{films.filter(f=>f.published).length}</strong></div><div className="admin-side-note"><ShieldCheck size={17}/><span>Зөвхөн түгээх эрхтэй контент, видео холбоос ашиглана уу.</span></div><details className="advanced admin-episode-tools"><summary><ListVideo size={16}/> Анги нэмэх / удирдах</summary><Admin films={films} reload={load} report={report}/></details></aside></div></section>:<><div className="discovery"><div><strong>Өнөөдөр ямар түүх үзмээр байна?</strong><p>Төрлөө сонгоод өөрт тохирох киногоо олоорой.</p></div><label>Эрэмбэлэх<select value={sort} onChange={e=>setSort(e.target.value)}><option value="new">Сүүлд нэмэгдсэн</option><option value="recommended">Хадгалсан киноны төрлөөр</option><option value="az">Нэрээр</option></select></label></div><div className="genres">{['Бүгд','Романтик','Драм','Триллер','Инээдэм','Адал явдал'].map(g=><button className={genre===g?'chosen':''} key={g} onClick={()=>setGenre(g)}>{g}</button>)}</div>{loading?<div className="empty">Кино санг ачаалж байна…</div>:filtered.length===0?<div className="empty"><FilmIcon size={32}/><h3>{page==='Миний сан'?'Хадгалсан кино алга':'Кино олдсонгүй'}</h3><p>{page==='Миний сан'?'Дуртай киногоо тэмдэглээд эндээс үргэлжлүүлээрэй.':'Шүүлтүүрээ өөрчлөх эсвэл каталогт кино нэмнэ үү.'}</p></div>:<div className="grid">{filtered.map((f)=><article className="card" key={f.id}><button className="poster" onClick={()=>setSelected(f)}><img src={f.poster_url} alt={f.title} loading="lazy" onError={e=>{const img=e.currentTarget;if(!img.src.endsWith('/icon.svg'))img.src='/icon.svg'}}/><span className="badge">{!db?'ЖИШЭЭ':f.source_url?'REELSHORT':'ЦУВРАЛ'}</span><span className="poster-play"><Play fill="white"/></span><span className="poster-title">{f.title}</span><span className="poster-bottom">{f.source_url?'ЭХ САЙТ РУУ ШИЛЖИНЭ':'КИНОНЫ ТАНИЛЦУУЛГА'}</span></button><div className="card-caption"><button onClick={()=>setSelected(f)}>{f.title}</button><button aria-label={`${f.title} хадгалах`} onClick={()=>bookmark(f)}><Bookmark size={17} fill={saved.includes(f.id)?'currentColor':'none'}/></button></div><p>{f.genre} <span>•</span> {f.episode_count!=null?`${f.episode_count} анги${f.first_paid_episode!=null&&f.first_paid_episode>0?` · ${f.first_paid_episode-1} үнэгүй`:''}`:'Богино цуврал'}</p></article>)}</div>}</>}
- <section className="app-banner"><div className="app-icon"><Smartphone size={32}/></div><div><h2>Түүх үргэлж тантай хамт.</h2><p>Утасныхаа хөтчөөс нээгээд нүүр дэлгэцдээ нэмээрэй.</p></div><span className="pill">Гар утсанд тохирсон</span></section></main>
- <footer><a className="logo" href="/">▰ ReelShort<span>MN</span></a><p>Богино анги. Том мэдрэмж.</p><div><button onClick={()=>setNotice('Энэ нь бие даасан Монгол платформын төсөл. Контентын эрх эзэмшигчийн зөвшөөрөлтэй киног нийтэлнэ. ReelShort-той албан ёсны холбоогүй.')}>Тухай</button><button onClick={()=>setNotice('Нэвтрэх мэдээллийг Supabase Auth боловсруулна. Хадгалсан кино болон үзсэн хугацааг зөвхөн таны бүртгэлд хадгална. Бүртгэл устгуулах холбоо барих мэдээллийг оператор нээлтийн өмнө тохируулна.')}>Нууцлал</button>{admin&&<button onClick={()=>setPage('Админ')}><Settings size={15}/> Админ</button>}</div><small>© {new Date().getFullYear()} ReelShort MN</small></footer>
- <div className="mobile-nav">{['Нүүр','Кино сан','Миний сан','Live хадмал'].map(p=><button onClick={()=>setPage(p)} className={page===p?'active':''} key={p}>{p==='Нүүр'?<Play size={18}/>:p==='Кино сан'?<FilmIcon size={18}/>:<Heart size={18}/>} {p}</button>)}</div>
- {notice&&<div className="toast" role="status">{notice}<button aria-label="Хаах" onClick={()=>setNotice('')}><X size={18}/></button></div>}
- {auth&&<Auth close={()=>setAuth(false)}/>}
- {selected&&<div className="overlay" role="dialog" aria-modal="true" aria-label={selected.title}><div className="watch"><button className="back" onClick={()=>{void saveProgress(true);setSelected(null)}}><ArrowLeft size={18}/> Буцах</button><div className="watch-grid"><div className="screen">{ep?<React.Fragment key={ep.id}><video crossOrigin="anonymous" key={ep.id} ref={video} src={epN!==null ? playSrc : (ep?.video_url||'')} controls playsInline autoPlay onLoadedMetadata={()=>{if(video.current&&history[ep.id])video.current.currentTime=history[ep.id]}} onTimeUpdate={()=>void saveProgress()} onPause={()=>void saveProgress(true)} onEnded={()=>{void saveProgress(true);const next=episodes[episodes.findIndex(x=>x.id===ep.id)+1];if(next){lastSave.current=0;setEp(next)}}} onError={()=>setNotice('Видео ачаалсангүй. Холбоос, сүлжээ болон CORS тохиргоог шалгана уу.')}/><LiveSubtitles videoRef={video}/></React.Fragment>:<div className="source-screen"><FilmIcon size={48}/><h2>{selected.title}</h2>{episodeLoading?<p>Ангиудыг шалгаж байна…</p>:selected.source_url&&/^https:\/\/www\.reelshort\.com\/movie\/[A-Za-z0-9_%~-]+$/.test(selected.source_url)?<><p>Энэ кино эх платформ дээрээ тоглогдоно.</p><a className="primary" href={selected.source_url} target="_blank" rel="noopener noreferrer">Үзэх боломжтой ангиудыг эх сайтаас нээх ↗</a><small>Шинэ цонх нээгдэнэ. Эх сайтын бүртгэл, төлбөрийн нөхцөл үйлчилнэ.</small></>:<p>Ангиуд удахгүй нэмэгдэнэ.</p>}</div>}</div><aside><div className="eyebrow">{selected.genre}</div><h2>{selected.title}</h2><p>{selected.description}</p>{selected.episode_count!=null&&<p className="episode-meta">{selected.episode_count} нийт анги{selected.first_paid_episode!=null&&selected.first_paid_episode>0?` · ${selected.first_paid_episode-1} хүртэлх анги төлбөргүй байж болно`:''}. Үзэх эрх, төлбөрийг ReelShort-ийн эх хуудсаас шалгана уу.</p>}<button className="secondary" onClick={()=>bookmark(selected)}><Bookmark size={16}/> Миний санд</button><h3>{episodes.length?`Ангиуд (${episodes.length})`:"Киноны танилцуулга"}</h3><div className="episode-list">{episodes.map(e=><button className={ep?.id===e.id?'chosen':''} key={e.id} onClick={()=>{void saveProgress(true);lastSave.current=0;setEp(e)}}><Play size={14}/> {e.number}. {e.title}{history[e.id]>0&&<small>Үргэлжлүүлэх</small>}</button>)}</div><h3>Ижил төрлийн түүхүүд</h3><div className="related">{visibleFilms.filter(f=>f.genre===selected.genre&&f.id!==selected.id).slice(0,3).map(f=><button key={f.id} onClick={()=>{void saveProgress(true);setSelected(f)}}>{f.title} <ChevronRight size={14}/></button>)}</div></aside></div></div></div>}
- </>;
+function Top() {
+  const { user, admin, go, page, t, setAuth, language, english, films, watch } =
+    useApp();
+  const [menu, set] = useState(false);
+  const items: [string, string, typeof House][] = [
+    ["home", t("Нүүр", "Home"), House],
+    ["catalog", t("Кино сан", "Explore"), LayoutGrid],
+    ["reels", "Reels", Clapperboard],
+    ["saved", t("Миний сан", "My list"), Bookmark],
+    ["studio", t("Студи", "Studio"), MonitorPlay],
+  ];
+  function move(key: string) {
+    set(false);
+    if (key === "reels") {
+      const film = films.find((f) => f.episodes.length);
+      if (film) watch({ film, ep: film.episodes[0], reels: true });
+      else go("catalog");
+    } else go(key);
+  }
+  const links = items.map(([key, label, Icon]) => (
+    <button
+      key={key}
+      className={page === key ? "active" : ""}
+      onClick={() => move(key)}
+    >
+      <Icon size={19} />
+      {label}
+    </button>
+  ));
+  return (
+    <>
+      <header>
+        <div className="wrap top">
+          <button className="brand" onClick={() => move("home")}>
+            <img width="37" src="/icon.svg" alt="" />
+            <span>
+              Rainy<span>Reel</span>
+              <em>MOVIE</em>
+            </span>
+          </button>
+          <nav>{links}</nav>
+          <div className="actions">
+            <button
+              className="square"
+              title={t("Хайх", "Search")}
+              onClick={() => {
+                move("catalog");
+                setTimeout(() => document.querySelector("input")?.focus(), 100);
+              }}
+            >
+              <Search size={21} />
+            </button>
+            <button className="vip" onClick={() => move("shop")}>
+              <Crown size={16} />
+              VIP
+            </button>
+            <button
+              aria-label={t("Хувийн цэс", "Profile")}
+              className="profile"
+              onClick={() => set(!menu)}
+            >
+              <UserRound size={19} />
+              <ChevronDown size={14} />
+            </button>
+          </div>
+          {menu && (
+            <>
+              <button
+                className="scrim"
+                aria-label="Close"
+                onClick={() => set(false)}
+              />
+              <div className="menu">
+                <small>
+                  {user?.email || user?.phone || t("Зочин", "Guest")}
+                </small>
+                <button onClick={() => move("shop")}>
+                  <Wallet />
+                  {t("Хэтэвч ба VIP", "Wallet & VIP")}
+                </button>
+                <button onClick={() => move("creator")}>
+                  <Plus />
+                  {t("Кино нэмэх", "Upload")}
+                </button>
+                {(admin || !db) && (
+                  <button onClick={() => move("admin")}>
+                    <Settings2 />
+                    {t("Удирдлага", "Manage")}
+                  </button>
+                )}
+                <button onClick={language}>
+                  <Globe />
+                  {english ? "Монгол" : "English"}
+                </button>
+                {db &&
+                  (user ? (
+                    <button
+                      onClick={() => {
+                        set(false);
+                        void db?.auth.signOut();
+                      }}
+                    >
+                      <LogOut />
+                      {t("Гарах", "Sign out")}
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => {
+                        set(false);
+                        setAuth(true);
+                      }}
+                    >
+                      <UserRound />
+                      {t("Нэвтрэх", "Sign in")}
+                    </button>
+                  ))}
+              </div>
+            </>
+          )}
+        </div>
+      </header>
+      <div className="mobile-nav">{links}</div>
+    </>
+  );
 }
-function RefreshIcon(){return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2"/></svg>}
-function Auth({close}:{close:()=>void}){const [mode,setMode]=useState('email'),[value,setValue]=useState(''),[code,setCode]=useState(''),[sent,setSent]=useState(false),[busy,setBusy]=useState(false),[msg,setMsg]=useState('');async function run(google=false){if(!db){setMsg('Бүртгэлийг идэвхжүүлэхийн тулд Supabase тохиргоо шаардлагатай.');return}setBusy(true);setMsg('');try{let error;if(google){
- const controller=new AbortController();
- const timeout=window.setTimeout(()=>controller.abort(),10000);
- let response:Response;
- try{
-  response=await fetch(`${String(import.meta.env.VITE_SUPABASE_URL).replace(/\/$/,'')}/auth/v1/settings`,{
-   headers:{apikey:import.meta.env.VITE_SUPABASE_ANON_KEY},
-   cache:'no-store',signal:controller.signal
-  });
- }catch{throw new Error('Нэвтрэх тохиргоог шалгаж чадсангүй. Сүлжээгээ шалгаад дахин оролдоно уу.')}
- finally{window.clearTimeout(timeout)}
- if(!response.ok)throw new Error('Нэвтрэх үйлчилгээний тохиргоог уншиж чадсангүй. Дахин оролдоно уу.');
- const settings=await response.json();
- if(settings?.external?.google!==true){
-  setMode('email');setSent(false);setValue('');setCode('');
-  throw new Error('Google нэвтрэлт хараахан идэвхжээгүй байна. Имэйлээр нэвтрэхийг сонгоно уу.');
- }
- const result=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:window.location.origin,skipBrowserRedirect:true}});
- if(result.error)throw result.error;
- if(!result.data.url)throw new Error('Google нэвтрэх холбоос үүссэнгүй. Дахин оролдоно уу.');
- window.location.assign(result.data.url);
- return;
-}else if(mode==='phone'){const phone=value.startsWith('+')?value.replace(/\s/g,''):'+976'+value.replace(/\s/g,'');if(!/^\+[1-9]\d{7,14}$/.test(phone))throw new Error('Утасны дугаараа зөв оруулна уу.');if(sent)({error}=await db.auth.verifyOtp({phone,token:code,type:'sms'}));else({error}=await db.auth.signInWithOtp({phone}));}else({error}=await db.auth.signInWithOtp({email:value,options:{emailRedirectTo:window.location.origin}}));if(error)throw error;setSent(true);setMsg(mode==='email'?'Имэйл рүү нэвтрэх холбоос илгээлээ. Spam хавтсаа мөн шалгана уу.':'SMS кодоо оруулна уу.')}catch(e){setMsg(e instanceof Error?e.message:'Алдаа гарлаа.')}finally{setBusy(false)}}return <div className="overlay" role="dialog" aria-modal="true" aria-label="Нэвтрэх"><form className="auth" onSubmit={e=>{e.preventDefault();void run()}}><button type="button" className="close" aria-label="Хаах" onClick={close}><X/></button><div className="auth-logo">▰</div><h2>Таны түүх эндээс эхэлнэ.</h2><p>Нэвтрэх эсвэл шинэ бүртгэл үүсгэх</p><button disabled={busy} type="button" className="google" onClick={()=>void run(true)}>G <span>Google-ээр үргэлжлүүлэх</span></button><div className="divider">эсвэл</div><div className="tabs">{[['email','Имэйл'],['phone','Утасны дугаар']].map(([m,t])=><button type="button" key={m} className={m===mode?'chosen':''} onClick={()=>{setMode(m);setSent(false);setValue('');setMsg('')}}>{t}</button>)}</div><label>{mode==='email'?'Имэйл хаяг':'Утасны дугаар (+976)'}<input required autoComplete={mode==='email'?'email':'tel'} type={mode==='email'?'email':'tel'} value={value} disabled={sent&&mode==='phone'} placeholder={mode==='email'?'name@gmail.com':'99112233'} onChange={e=>setValue(e.target.value)}/></label>{sent&&mode==='phone'&&<label>Баталгаажуулах код<input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" value={code} onChange={e=>setCode(e.target.value)}/></label>}<button disabled={busy} className="primary full">{busy?'Түр хүлээнэ үү…':sent&&mode==='phone'?'Баталгаажуулах':'Үргэлжлүүлэх'}</button>{sent&&mode==='phone'&&<button type="button" onClick={()=>{setSent(false);setCode('')}}>Дугаар солих / дахин код авах</button>}<p role="status">{msg}</p><small>Таны хадгалсан кино, үзсэн түүх бүртгэлтэй тань холбогдоно.</small></form></div>}
-function Admin({films,reload,report}:{films:Film[];reload:()=>void;report:(e:unknown)=>void}){const [busy,setBusy]=useState(false);async function submit(event:React.FormEvent<HTMLFormElement>,table:string){event.preventDefault();if(!db)return;const form=event.currentTarget;const data=Object.fromEntries(new FormData(form));setBusy(true);const payload:Record<string,unknown>=table==='episodes'?{...data,number:Number(data.number),published:true}:{...data,published:true,featured:false};const {error}=await db.from(table).insert(payload);setBusy(false);if(error)report(error);else{form.reset();reload();report('Амжилттай нийтэллээ.')}}return <div className="admin"><form onSubmit={e=>void submit(e,'series')}><h3>Цуврал нэмэх</h3><label>Нэр<input name="title" required/></label><label>Төрөл<select name="genre">{['Романтик','Драм','Триллер','Инээдэм','Адал явдал'].map(x=><option key={x}>{x}</option>)}</select></label><label>Тайлбар<textarea name="description" required/></label><label>Постерийн HTTPS холбоос<input name="poster_url" type="url" pattern="https://.*" required/></label><button disabled={busy} className="primary">Цуврал нийтлэх</button></form><form onSubmit={e=>void submit(e,'episodes')}><h3>Анги нэмэх</h3><label>Цуврал<select name="series_id" required>{films.map(f=><option value={f.id} key={f.id}>{f.title}</option>)}</select></label><label>Ангийн дугаар<input type="number" name="number" min="1" required/></label><label>Ангийн нэр<input name="title" required/></label><label>Видео HTTPS холбоос (MP4)<input name="video_url" type="url" pattern="https://.*" required/></label><p>Зөвхөн түгээх эрхтэй видеоны холбоос оруулна уу.</p><button disabled={busy||!films.length} className="primary">Анги нийтлэх</button></form></div>}
-createRoot(document.getElementById('root')!).render(<React.StrictMode><App/></React.StrictMode>);
-if('serviceWorker' in navigator)window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js').catch(()=>{})});
+
+function Hero() {
+  const { films, t, mark, saved, watch, last } = useApp();
+  const [idx, set] = useState(0);
+  const items = [...films]
+    .sort((a, b) => Number(b.featured) - Number(a.featured))
+    .slice(0, 6);
+  const n = idx % items.length,
+    film = items[n];
+  if (!film) return null;
+  const own = saved.includes(film.id),
+    ep = last(film);
+  return (
+    <section className="hero">
+      <img key={film.id} className="cover" src={film.poster_url} alt="" />
+      <div className="wrap hero-content">
+        <div className="kicker">
+          <i />
+          {film.sample
+            ? "RAINY ORIGINAL"
+            : t("ОНЦЛОХ ЦУВРАЛ", "FEATURED SERIES")}
+        </div>
+        <h1 className={film.title.length > 22 ? "long" : ""}>{film.title}</h1>
+        <div className="facts">
+          <span>{film.genre}</span>
+          <i />
+          {film.episodes.length || film.episode_count || 0}{" "}
+          {t("анги", "episodes")}
+          <i />
+          {film.sample ? t("Танилцуулга", "Preview") : t("Цуврал", "Series")}
+          {film.episodes.some((e) => e.captions) && <b>CC</b>}
+        </div>
+        <p>{film.description}</p>
+        <div className="row">
+          <button className="primary" onClick={() => watch({ film, ep })}>
+            <Play size={18} fill="currentColor" />
+            {ep ? t("Үргэлжлүүлэх", "Resume") : t("Одоо үзэх", "Play now")}
+          </button>
+          <button className="secondary" onClick={() => void mark(film)}>
+            {own ? <Check size={20} /> : <Plus size={20} />}
+            {own ? t("Хадгалсан", "Saved") : t("Миний сан", "My list")}
+          </button>
+        </div>
+        {items.length > 1 && (
+          <div className="slider">
+            <div>
+              {items.map((f, i) => (
+                <button
+                  key={f.id}
+                  aria-label={f.title}
+                  onClick={() => set(i)}
+                  className={i === n ? "on" : ""}
+                />
+              ))}
+            </div>
+            <div>
+              <button
+                className="circle"
+                aria-label="Previous"
+                onClick={() => set((n + items.length - 1) % items.length)}
+              >
+                <ChevronLeft />
+              </button>
+              <button
+                className="circle"
+                aria-label="Next"
+                onClick={() => set((n + 1) % items.length)}
+              >
+                <ChevronRight />
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+function Cards({
+  films,
+  strip = false,
+  resume = false,
+}: {
+  films: Film[];
+  strip?: boolean;
+  resume?: boolean;
+}) {
+  const { saved, mark, watch, last, t, history } = useApp();
+  return (
+    <div className={"cards " + (strip ? "strip" : "")}>
+      {films.map((f) => {
+        const ep = last(f),
+          count = f.episodes.length || f.episode_count;
+        return (
+          <article key={f.id}>
+            <button className="card" onClick={() => watch({ film: f, ep })}>
+              <div className="poster">
+                <img loading="lazy" src={f.poster_url} alt="" />
+                {count ? (
+                  <span className="badge">
+                    <Layers size={12} />
+                    {count} {t("анги", "eps")}
+                  </span>
+                ) : null}
+                <span className="hoverplay">
+                  <Play fill="white" />
+                </span>
+                {resume && ep && (
+                  <span className="resume">
+                    {ep.number}
+                    {t("-р анги", " · Ep")} · {history[ep.id].seconds}
+                    {t(" сек", "s")}
+                  </span>
+                )}
+              </div>
+              <strong>{f.title}</strong>
+              <small>
+                {f.genre}
+                {f.sample ? " · " + t("Танилцуулга", "Preview") : ""}
+              </small>
+            </button>
+            <button
+              className="save"
+              aria-label={t("Хадгалах", "Save") + " " + f.title}
+              onClick={() => void mark(f)}
+            >
+              {saved.includes(f.id) ? (
+                <BookmarkCheck size={17} fill="#fa4562" />
+              ) : (
+                <Bookmark size={17} />
+              )}
+            </button>
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+function Browse() {
+  const { films, t, go, page, saved, last, history } = useApp();
+  const [q, query] = useState(""),
+    [g, genre] = useState(""),
+    [az, sort] = useState(false);
+  const resume = films
+    .filter((f) => last(f))
+    .sort((a, b) =>
+      history[last(b).id].updated_at.localeCompare(
+        history[last(a).id].updated_at,
+      ),
+    );
+  const filtered = films.filter(
+    (f) =>
+      (page !== "saved" || saved.includes(f.id)) &&
+      (!g || g === f.genre) &&
+      [f.title, f.genre, f.description]
+        .join(" ")
+        .toLowerCase()
+        .includes(q.toLowerCase().trim()),
+  );
+  if (az) filtered.sort((a, b) => a.title.localeCompare(b.title, "mn"));
+  const again = resume.length > 0 && (
+    <>
+      <h2>{t("Үргэлжлүүлэн үзэх", "Continue watching")}</h2>
+      <Cards films={resume} strip resume />
+    </>
+  );
+  if (page === "home" && films.length)
+    return (
+      <>
+        <Hero />
+        <main className="wrap shelf">
+          {again}
+          <div className="between">
+            <h2>{t("Онцлох цувралууд", "Featured series")}</h2>
+            <button className="more" onClick={() => go("catalog")}>
+              {t("Бүгдийг үзэх", "See all")}
+              <ChevronRight size={17} />
+            </button>
+          </div>
+          <Cards films={[...films.slice(1, 6), films[0]]} strip />
+        </main>
+      </>
+    );
+  return (
+    <main className="wrap section">
+      <div className="between">
+        <h2>
+          {page === "saved"
+            ? t("Миний сан", "My list")
+            : t("Кино сан", "Explore")}
+        </h2>
+        <button className="secondary small" onClick={() => sort(!az)}>
+          {az ? t("А → Я", "A → Z") : t("Шинэ эхэнд", "Newest")}
+        </button>
+      </div>
+      <div className="search">
+        <Search size={19} />
+        <input
+          aria-label="Search"
+          type="search"
+          placeholder={t(
+            "Киноны нэр, төрөл, тайлбараар хайх",
+            "Search by title, genre or description",
+          )}
+          value={q}
+          onChange={(e) => query(e.target.value)}
+        />
+      </div>
+      <div className="tabs">
+        {["", ...new Set(films.map((f) => f.genre))].map((k) => (
+          <button
+            className={g === k ? "chosen" : ""}
+            key={k}
+            onClick={() => genre(k)}
+          >
+            {k || t("Бүгд", "All")}
+          </button>
+        ))}
+      </div>
+      {filtered.length ? (
+        <Cards films={filtered} />
+      ) : (
+        <div className="empty">
+          <FilmIcon />
+          <h3>
+            {page === "saved"
+              ? t("Хадгалсан кино олдсонгүй", "No saved movies")
+              : t("Кино олдсонгүй", "No movies found")}
+          </h3>
+          <button
+            className="secondary"
+            onClick={() => {
+              genre("");
+              query("");
+              go(films.length ? "catalog" : "creator");
+            }}
+          >
+            {films.length
+              ? t("Бүх кино", "Browse all")
+              : t("Кино нэмэх", "Add film")}
+          </button>
+        </div>
+      )}
+      {page === "saved" && again}
+    </main>
+  );
+}
+function App() {
+  const value = useRain(),
+    {
+      notice,
+      notify,
+      page,
+      auth,
+      setAuth,
+      player,
+      watch,
+      go,
+      busy,
+      error,
+      reload,
+      t,
+    } = value;
+  useEffect(() => {
+    document.documentElement.lang = value.english ? "en" : "mn";
+    const close = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        watch(null);
+        setAuth(false);
+      }
+    };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [value.english]);
+  return (
+    <Rain.Provider value={value}>
+      <Top />
+      {error && (
+        <div className="error">
+          {error}{" "}
+          <button onClick={() => void reload()}>
+            {t("Дахин ачаалах", "Retry")}
+          </button>
+        </div>
+      )}
+      <Suspense fallback={<div className="empty">…</div>}>
+        {page === "studio" ? (
+          <Studio />
+        ) : page === "creator" || page === "admin" ? (
+          <Manage key={page} />
+        ) : page === "shop" ? (
+          <Shop />
+        ) : busy ? (
+          <div className="empty">…</div>
+        ) : (
+          <Browse key={page} />
+        )}
+      </Suspense>
+      <footer className="wrap between">
+        <small>
+          © Rainy Reel Movie · 2.0{" "}
+          {!db && " · " + t("Төхөөрөмжийн горим", "Local mode")}
+        </small>
+        <button onClick={() => go("creator")}>
+          {t("Кино нэмэх", "Upload")}
+        </button>
+        <button onClick={value.language}>
+          {value.english ? "Монгол" : "English"}
+        </button>
+      </footer>
+      {player && <Player />}
+      {auth && <Auth close={() => setAuth(false)} />}
+      {notice && (
+        <button className="toast" role="status" onClick={() => notify("")}>
+          {notice}
+          <X size={18} />
+        </button>
+      )}
+    </Rain.Provider>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);
+if (
+  location.protocol !== "file:" &&
+  "serviceWorker" in navigator &&
+  import.meta.env.PROD
+)
+  void navigator.serviceWorker.register("/sw.js").catch(() => {});
+if (location.host === "127.0.0.1:41739") {
+  const keepAlive = () =>
+    void fetch("/_rainy", { cache: "no-store" }).catch(() => {});
+  keepAlive();
+  window.setInterval(keepAlive, 30000);
+}

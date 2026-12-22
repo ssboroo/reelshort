@@ -1,0 +1,8 @@
+[
+ {"id":"week","days":7,"amount":3900,"label":"VIP · 7 хоног","en":"VIP · 7 days"},
+ {"id":"month","days":30,"amount":9900,"label":"VIP · 30 хоног","en":"VIP · 30 days"},
+ {"id":"year","days":365,"amount":79900,"label":"VIP · 365 хоног","en":"VIP · 365 days"},
+ {"id":"small","coins":10,"amount":1000,"label":"10 зоос","en":"10 coins"},
+ {"id":"pack","coins":55,"amount":5000,"label":"50 + 5 бэлэг","en":"50 + 5 bonus"},
+ {"id":"large","coins":115,"amount":10000,"label":"100 + 15 бэлэг","en":"100 + 15 bonus"}
+]

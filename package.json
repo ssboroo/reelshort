@@ -1,24 +1,30 @@
 {
-  "name": "reelshort-mn",
-  "version": "1.0.0",
+  "name": "rainy-reel-movie",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
+    "dev": "vite",
     "build": "tsc -b && vite build",
-    "preview": "vite preview --host 0.0.0.0",
-    "test": "python3 -m unittest discover -s tests -p \"test_*.py\" && node --test tests/*.test.mjs"
+    "preview": "vite preview",
+    "test": "python3 -m unittest discover -s tests -p \"test_*.py\" && node --test tests/*.test.mjs",
+    "opentv": "node scripts/opentv.mjs",
+    "windows": "npm run build && node scripts/windows.mjs",
+    "offline": "node scripts/offline.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.2",
     "@supabase/supabase-js": "^2.57.4",
     "cheerio": "^1.2.0",
+    "hls.js": "^1.6.13",
     "lucide-react": "^0.468.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
-    "robots-parser": "^3.0.1",
-    "hls.js": "^1.6.13"
+    "robots-parser": "^3.0.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@types/react": "^19.1.13",
     "@types/react-dom": "^19.1.9",
     "@vitejs/plugin-react": "^5.0.3",

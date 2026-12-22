@@ -7,3 +7,9 @@ dist/
 
 __pycache__/
 catalog.json
+
+Rainy-Reel-Movie-*.exe
+rainy.ico
+rainy_windows_amd64.syso
+Rainy-Reel-Movie-*.html
+rainy.json

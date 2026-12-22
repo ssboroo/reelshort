@@ -1,1 +1,1 @@
-{"name":"ReelShort Монгол","short_name":"ReelShort MN","lang":"mn","start_url":"/","display":"standalone","background_color":"#101014","theme_color":"#101014","icons":[{"src":"/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]}
+{"name":"Rainy Reel Movie","short_name":"Rainy Reel","start_url":"/","display":"standalone","background_color":"#0b0b0f","theme_color":"#0b0b0f","icons":[{"src":"/rainy-192.png","type":"image/png","sizes":"192x192"},{"src":"/rainy-512.png","type":"image/png","sizes":"512x512"}]}
